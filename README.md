@@ -4,6 +4,16 @@ Claude Code、Codex、OpenAI 兼容客户端认的环境变量各不相同，而
 
 > Claude Code 中转配置 · ANTHROPIC_BASE_URL · codex 接入中转站 · base_url 怎么填
 
+## 安装
+
+```bash
+pip install ttapi-relay-switch
+```
+
+PyPI: https://pypi.org/project/ttapi-relay-switch/
+
+也可以直接用仓库里的脚本，无需安装。
+
 ## 为什么会有 404
 
 | 客户端 | 路径 | base 要不要 /v1 | 鉴权头 |
