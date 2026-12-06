@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Code 接中转站：base_url 带不带 /v1 决定 404</title>
+<meta name="description" content="Claude Code 与 Codex 的 base_url 约定正好相反：一个不带 /v1、一个要带。附一键生成环境变量的脚本与 401/403/404 对照排查。">
+<meta name="keywords" content="Claude Code 中转,ANTHROPIC_BASE_URL,claude code 配置,codex 接入中转站,base_url 怎么填">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://kuku-momo.github.io/claude-code-relay-config/">
+<meta property="og:type" content="article"><meta property="og:title" content="Claude Code 接中转站：base_url 带不带 /v1 决定 404">
+<meta property="og:description" content="Claude Code 与 Codex 的 base_url 约定正好相反：一个不带 /v1、一个要带。附一键生成环境变量的脚本与 401/403/404 对照排查。"><meta property="og:url" content="https://kuku-momo.github.io/claude-code-relay-config/">
+<style>body{font:16px/1.8 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#0b1220;color:#dbeafe;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:44px 22px 70px}
+nav{font-size:14px;color:#7f93b5;margin-bottom:24px}
+nav a{color:#67a4ff;text-decoration:none;margin-right:14px}
+h1{font-size:27px;line-height:1.35;margin:0 0 12px}
+.lead{color:#a9bad4;margin-bottom:24px}
+h2{font-size:19px;margin:30px 0 10px;padding-top:12px;border-top:1px solid #1c2740}
+p,li{color:#c2d0e6}
+ul,ol{margin:10px 0 10px 22px}
+li{margin:5px 0}
+code{background:#141f36;border:1px solid #1e2c49;border-radius:5px;padding:1px 6px;font-size:14px;color:#8fb8ff}
+pre{background:#101a2e;border:1px solid #1e2c49;border-radius:10px;padding:14px;overflow-x:auto}
+pre code{background:none;border:0;color:#cfe0ff;font-size:13px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid #1e2c49;padding:8px 10px;text-align:left}th{background:#101a2e;color:#a9bad4}
+.cta{display:block;background:linear-gradient(135deg,#2f6bff,#6b46ff);color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:600;text-align:center;margin:24px 0}
+.note{background:#0f1a2c;border-left:3px solid #2f6bff;border-radius:0 8px 8px 0;padding:11px 15px;margin:14px 0;color:#a9bad4}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid #1c2740;color:#6b7f9e;font-size:13px}
+footer a{color:#67a4ff;text-decoration:none;margin-right:12px}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"zh-CN","mainEntity":[{"@type":"Question","name":"Claude Code 的 base_url 要不要带 /v1？","acceptedAnswer":{"@type":"Answer","text":"不带。Claude Code 会自己拼 /v1/messages，base 再加 /v1 会变成 /v1/v1/messages 返回 404。OpenAI 兼容客户端相反，base 要带 /v1。"}},{"@type":"Question","name":"为什么 401 不是余额问题？","acceptedAnswer":{"@type":"Answer","text":"401 只表示鉴权失败：Key 复制不全、被吊销，或鉴权头用错（Anthropic 侧用 x-api-key，OpenAI 侧用 Authorization: Bearer）。"}}]}</script>
+</head><body><div class="wrap">
+<nav><a href="https://kuku-momo.github.io/">文档入口</a><a href="https://kuku-momo.github.io/ai-relay/">接入总览</a><a href="https://kuku-momo.github.io/ai-relay/setup/">错误码</a><a href="https://ai.tt2066.top/">中转站</a></nav>
+<h1>Claude Code 接中转站：两个变量，一个反着的约定</h1>
+<p class="lead">同一套中转站，Claude Code 和 Codex 的配置差一个 /v1，方向还相反。这是 404 的第一大来源。</p>
+
+<h2>对照表</h2>
+<table>
+<tr><th></th><th>Claude Code</th><th>Codex / OpenAI 兼容</th></tr>
+<tr><td>base</td><td><code>https://ai.tt2066.top</code></td><td><code>https://ai.tt2066.top/v1</code></td></tr>
+<tr><td>鉴权</td><td><code>x-api-key</code></td><td><code>Authorization: Bearer</code></td></tr>
+<tr><td>实际路径</td><td><code>/v1/messages</code></td><td><code>/v1/chat/completions</code></td></tr>
+</table>
+
+<h2>一键生成</h2>
+<pre><code>python3 relay_switch.py --client claude-code --base https://ai.tt2066.top --key sk-xxx
+# export ANTHROPIC_BASE_URL="https://ai.tt2066.top"
+# export ANTHROPIC_AUTH_TOKEN="sk-xxx"
+
+python3 relay_switch.py --client codex --base https://ai.tt2066.top --key sk-xxx --write</code></pre>
+<p>脚本会自动把 base 校正成该客户端要的形状，<code>--write</code> 追加进 <code>~/.bashrc</code> 并带起止标记，重复执行不会重复写。</p>
+
+<h2>还是 404</h2>
+<ul>
+<li>base 里已有 <code>/v1</code>，客户端又拼一次 → <code>/v1/v1/messages</code>；</li>
+<li>把 OpenAI 用的 base 直接抄给了 Claude Code；</li>
+<li>走的是网页版而不是 CLI，环境变量没生效（重开终端）。</li>
+</ul>
+
+<a class="cta" href="https://kuku-momo.github.io/claude-code-relay-config/">拿配置脚本</a>
+<footer><a href="https://kuku-momo.github.io/">入口</a><a href="https://kuku-momo.github.io/ai-relay/">接入总览</a><a href="https://ai.tt2066.top/">ai.tt2066.top</a></footer>
+</div></body></html>
